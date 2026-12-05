@@ -11,6 +11,36 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Arrange project
+        run: |
+          mkdir -p src/main/kotlin/com/example/gamemonitor
+          cp MainActivity.kt OverlayService.kt src/main/kotlin/com/example/gamemonitor/
+          cp AndroidManifest.xml src/main/AndroidManifest.xml
+          rm MainActivity.kt OverlayService.kt AndroidManifest.xml
+          cat > build.gradle <<'GRADLE'
+          plugins {
+              id 'com.android.application' version '8.5.2'
+              id 'org.jetbrains.kotlin.android' version '1.9.24'
+          }
+          android {
+              namespace 'com.example.gamemonitor'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.example.gamemonitor"
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          GRADLE
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7

@@ -2,8 +2,6 @@ package com.yourname.gamemonitor;
 
 import android.app.Service;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -53,8 +51,6 @@ public class OverlayService extends Service {
 
     private volatile float batteryTemp = 0f;
     private volatile boolean useRoot = false;
-    private volatile String debugInfo = "";
-    private volatile boolean showDebug = false;
 
     // خيارات العرض الجديدة (بتتحمل من GamePrefs)
     private boolean showFps = true;
@@ -74,11 +70,7 @@ public class OverlayService extends Service {
     private volatile float lastGpu = 0f;
     private volatile String lastSrc = "No Root";
 
-    // كل متغيرات الديباج والفريمات بتتلمس من thread الـ worker بس (ماعدا اللي volatile)
-    private final StringBuilder fpsDbg = new StringBuilder();
-    private String thermalDbg = "";
     private String fpsStatus = "";
-    private int latencyDbgCount = 0;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private HandlerThread workerThread;
@@ -148,8 +140,7 @@ public class OverlayService extends Service {
         valueColor = parseColorSafe(textColorHex, Color.WHITE);
         textSizeSp = textSize;
         loadOverlayPrefs(prefs);
-        // لو الديباج شغال نسيب الخط الصغير زي ما هو
-        statsText.setTextSize(showDebug ? 9 : textSize);
+        statsText.setTextSize(textSize);
         applyLook();
         applyTextLimits();
         // صفّر الكاش لو الوضع اتغير
@@ -186,10 +177,6 @@ public class OverlayService extends Service {
     private void applyTextLimits() {
         if (statsText == null || closeBtn == null || rootView == null) return;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        if (showDebug) {
-            statsText.setMaxWidth((int) (screenW * 0.85f));
-            return;
-        }
         closeBtn.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int closeW = closeBtn.getMeasuredWidth();
@@ -210,21 +197,8 @@ public class OverlayService extends Service {
     /** يبني النص حسب الخيارات ويعرضه (بيتنفذ على الـ main thread) */
     private void renderStats() {
         if (statsText == null) return;
-        if (showDebug) {
-            // الديباج زي ما كان بالظبط (فيه اسم اللعبة/الحالة عشان التشخيص)
-            statsText.setText(legacyLine() + "\n" + debugInfo);
-            return;
-        }
         statsText.setText(Styles.compose(Styles.get(styleId), vertical, showFps, showCpu, showGpu, showBat,
                 lastFps, lastCpu, lastGpu, batteryTemp, valueColor));
-    }
-
-    private String legacyLine() {
-        String fpsText = lastFps >= 0 ? String.valueOf(lastFps) : "--";
-        String cpuText = lastCpu > 0 ? String.format(Locale.US, "%.1f°C", lastCpu) : "--";
-        String gpuPart = lastGpu > 0 ? String.format(Locale.US, " | GPU: %.1f°C", lastGpu) : "";
-        return String.format(Locale.US, "FPS: %s [%s] | CPU: %s%s | BAT: %.1f°C",
-                fpsText, lastSrc, cpuText, gpuPart, batteryTemp);
     }
 
     // ===================== تشغيل الأوامر =====================
@@ -283,7 +257,6 @@ public class OverlayService extends Service {
     /** يرجع {cpu, gpu}، و0 معناها مش متاحة */
     private float[] readCpuGpuTemp() {
         float cpu = 0f, gpu = 0f;
-        StringBuilder td = new StringBuilder();
 
         String out = exec("dumpsys thermalservice");
         if (out != null) {
@@ -294,7 +267,6 @@ public class OverlayService extends Service {
                 try {
                     float v = Float.parseFloat(m.group(1));
                     int type = Integer.parseInt(m.group(2));
-                    td.append("HAL type").append(type).append('=').append(v).append(" ; ");
                     if (!sane(v)) continue;
                     if (type == 0 && v > cpu) cpu = v;
                     else if (type == 1 && v > gpu) gpu = v;
@@ -315,7 +287,6 @@ public class OverlayService extends Service {
                     } catch (Exception e) {
                         continue;
                     }
-                    td.append("zone ").append(type).append('=').append(v).append(" ; ");
                     if (!sane(v)) continue;
                     if (type.contains("gpu") || type.contains("mali")) {
                         if (v > gpu) gpu = v;
@@ -326,7 +297,6 @@ public class OverlayService extends Service {
                 }
             }
         }
-        thermalDbg = td.toString();
         return new float[]{cpu, gpu};
     }
 
@@ -334,7 +304,6 @@ public class OverlayService extends Service {
 
     private String getForegroundPackage() {
         String out = exec("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'");
-        fpsDbg.append("window: ").append(out == null ? "null" : cut(out.replace('\n', '|'), 160)).append('\n');
         if (out == null) return "";
         for (String line : out.split("\n")) {
             int i = line.indexOf(" u0 ");
@@ -359,11 +328,6 @@ public class OverlayService extends Service {
     /** يعد الفريمات اللي اتعرضت في آخر ثانية للطبقة دي (-1 = الأمر فشل) */
     private int fpsFromLayer(String layer) {
         String out = exec("dumpsys SurfaceFlinger --latency '" + layer.replace("'", "'\\''") + "'");
-        if (latencyDbgCount < 3) {
-            latencyDbgCount++;
-            fpsDbg.append("lat[").append(cut(layer, 60)).append("]: ")
-                  .append(out == null ? "null" : cut(out.replace('\n', '|'), 120)).append('\n');
-        }
         if (out == null) return -1;
         String[] lines = out.split("\n");
         long[] ts = new long[lines.length];
@@ -391,11 +355,9 @@ public class OverlayService extends Service {
     private int scanLayers(String pkg) {
         String list = exec("dumpsys SurfaceFlinger --list");
         if (list == null) {
-            fpsDbg.append("list: null\n");
             return 0;
         }
         String[] ls = list.split("\n");
-        fpsDbg.append("list: ").append(ls.length).append(" lines\n");
 
         int best = 0;
         String bestLayer = "";
@@ -412,16 +374,12 @@ public class OverlayService extends Service {
         }
         for (String layer : cands) {
             if (++matched > 12) break;
-            if (matched <= 3) fpsDbg.append(" L: ").append(cut(layer, 80)).append('\n');
             int f = fpsFromLayer(layer);
             if (f > best) {
                 best = f;
                 bestLayer = layer;
             }
             if (best >= 20 && layer.startsWith("SurfaceView")) break;
-        }
-        if (matched == 0) {
-            fpsDbg.append(" no layer has pkg; first: ").append(ls.length > 0 ? cut(ls[0], 80) : "-").append('\n');
         }
         if (best > 0) {
             cachedLayer = bestLayer;
@@ -449,7 +407,6 @@ public class OverlayService extends Service {
         }
         String out = exec("dumpsys SurfaceFlinger --timestats -dump");
         if (out == null || out.isEmpty()) {
-            fpsDbg.append("timestats: ").append(out == null ? "null" : "empty").append('\n');
             return -1;
         }
 
@@ -470,7 +427,6 @@ public class OverlayService extends Service {
                 layer = null;
             }
         }
-        fpsDbg.append("timestats: ").append(cur.size()).append(" layers\n");
 
         long now = System.nanoTime();
         int fps = -1;
@@ -493,12 +449,9 @@ public class OverlayService extends Service {
 
     /** يرجع -1 لو مفيش قراءة */
     private int readFps() {
-        fpsDbg.setLength(0);
-        latencyDbgCount = 0;
         fpsStatus = "";
 
         String pkg = getForegroundPackage();
-        fpsDbg.append("pkg=").append(pkg).append('\n');
         if (pkg.isEmpty()) {
             fpsSource = "";
             fpsStatus = "no-pkg";
@@ -551,30 +504,6 @@ public class OverlayService extends Service {
         return s.length() > 12 ? s.substring(0, 12) + ".." : s;
     }
 
-    // ===================== الديباج =====================
-
-    private void toggleDebug() {
-        showDebug = !showDebug;
-        if (statsText == null) return;
-        if (showDebug) {
-            int w = getResources().getDisplayMetrics().widthPixels;
-            statsText.setMaxWidth((int) (w * 0.85f));
-            statsText.setTextSize(9);
-            statsText.setText("Collecting...\n" + debugInfo);
-        } else {
-            statsText.setMaxWidth(Integer.MAX_VALUE);
-            updateSettings();
-        }
-    }
-
-    private void copyDebug() {
-        try {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("gm_debug", debugInfo));
-            Toast.makeText(this, "Debug copied", Toast.LENGTH_SHORT).show();
-        } catch (Throwable ignored) {}
-    }
-
     // ===================== التحديث =====================
 
     private void doUpdate() {
@@ -595,7 +524,6 @@ public class OverlayService extends Service {
             currentFps = Math.max(fps, 0);
             fpsVal = fps;
             src = fpsSource.isEmpty() ? (fpsStatus.isEmpty() ? "?" : fpsStatus) : fpsSource;
-            debugInfo = "status=" + fpsStatus + "\n" + fpsDbg + "thermal: " + thermalDbg;
         }
 
         lastFps = fpsVal;
@@ -702,13 +630,6 @@ public class OverlayService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (!moved) {
-                            if (SystemClock.uptimeMillis() - downTime > 700) {
-                                copyDebug();
-                            } else {
-                                toggleDebug();
-                            }
-                        }
                         return true;
                 }
                 return false;

@@ -43,6 +43,8 @@ import rikka.shizuku.Shizuku;
 
 public class OverlayService extends Service {
     public static volatile int currentFps = 0;
+    // نفس الـ process: التطبيق بينادي عليه مباشرة عشان التعديلات تظهر فوراً
+    public static volatile OverlayService instance;
 
     private LinearLayout rootView;
     private TextView statsText;
@@ -658,11 +660,13 @@ public class OverlayService extends Service {
         workerThread.start();
         workerHandler = new Handler(workerThread.getLooper());
         workerHandler.post(updateRunnable);
+        instance = this;
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (instance == this) instance = null;
         Handler h = workerHandler;
         workerHandler = null;
         if (h != null) h.removeCallbacksAndMessages(null);

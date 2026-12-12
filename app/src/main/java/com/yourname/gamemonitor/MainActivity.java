@@ -52,24 +52,56 @@ public class MainActivity extends Activity {
     private int selectedStyle = 1; // من 1 لـ 5
     private float density;
 
+    private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean shizukuRequested = false;
+    private final Runnable shizukuRecheck = new Runnable() {
+        @Override
+        public void run() {
+            refreshShizukuStatus();
+        }
+    };
+
+    private void refreshShizukuStatus() {
+        boolean ok = false;
+        try {
+            if (rikka.shizuku.Shizuku.pingBinder()) {
+                if (rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    ok = true;
+                } else if (!shizukuRequested) {
+                    shizukuRequested = true;
+                    rikka.shizuku.Shizuku.requestPermission(100);
+                }
+            }
+        } catch (Throwable e) {
+            // شيزوكو مش متثبت على الجهاز
+        }
+        if (tvShizuku == null) return;
+        if (ok) {
+            tvShizuku.setText("● Shizuku متصل");
+            tvShizuku.setTextColor(Color.parseColor("#00E676"));
+        } else {
+            tvShizuku.setText("● Shizuku غير متصل");
+            tvShizuku.setTextColor(Color.parseColor("#FFC400"));
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshShizukuStatus();
+    }
+
+    @Override
+    protected void onDestroy() {
+        uiHandler.removeCallbacks(shizukuRecheck);
+        super.onDestroy();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
-
-        boolean shizukuOk = false;
-        try {
-            if (rikka.shizuku.Shizuku.pingBinder()) {
-                if (rikka.shizuku.Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    rikka.shizuku.Shizuku.requestPermission(100);
-                } else {
-                    shizukuOk = true;
-                }
-            }
-        } catch (Exception e) {
-            // شيزوكو مش متثبت على الجهاز
-        }
 
         // ربط العناصر بالـ XML
         switchRoot = (Switch) findViewById(R.id.switchRoot);
@@ -91,14 +123,10 @@ public class MainActivity extends Activity {
         Button btnStart = (Button) findViewById(R.id.btnStart);
         Button btnStop = (Button) findViewById(R.id.btnStop);
 
-        // حالة Shizuku
-        if (shizukuOk) {
-            tvShizuku.setText("● Shizuku متصل");
-            tvShizuku.setTextColor(Color.parseColor("#00E676"));
-        } else {
-            tvShizuku.setText("● Shizuku غير متصل");
-            tvShizuku.setTextColor(Color.parseColor("#FFC400"));
-        }
+        // حالة Shizuku (بنعيد الفحص كذا مرة لأن الاتصال بيوصل متأخر بعد فتح التطبيق)
+        refreshShizukuStatus();
+        uiHandler.postDelayed(shizukuRecheck, 1000);
+        uiHandler.postDelayed(shizukuRecheck, 3000);
 
         // تحميل الإعدادات المحفوظة
         SharedPreferences prefs = getSharedPreferences("GamePrefs", MODE_PRIVATE);
@@ -321,6 +349,9 @@ public class MainActivity extends Activity {
 
         Intent intent = new Intent("UPDATE_OVERLAY_SETTINGS");
         sendBroadcast(intent);
+        // نفس الـ process: بننده على الأوفرلاي مباشرة عشان التعديل يظهر فوراً
+        OverlayService svc = OverlayService.instance;
+        if (svc != null) svc.updateSettings();
 
         updateUi();
     }

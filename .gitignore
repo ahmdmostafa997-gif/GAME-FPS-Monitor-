@@ -1,0 +1,7 @@
+upload.jks
+upload.b64
+local.properties
+build/
+.gradle/
+*.keystore
+*.jks

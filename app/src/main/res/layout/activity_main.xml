@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#0B0F17" android:fillViewport="true" android:fitsSystemWindows="true" android:layoutDirection="rtl">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingBottom="4dp">
+            <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/gm_logo" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Game Monitor" android:textColor="#F2F5FA" android:textSize="22sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="راقب الفريمات والحرارة فوق اللعبة" android:textColor="#8C97AB" android:textSize="12sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/tvShizuku" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#8C97AB" android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="معاينة مباشرة" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+            <LinearLayout android:id="@+id/previewBox" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/preview_bg" android:gravity="center_vertical"
+                android:minHeight="96dp" android:orientation="horizontal" android:padding="16dp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="الأساسيات" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+            <Switch android:id="@+id/switchRoot" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="وضع الروت / Shizuku" android:layout_marginTop="6dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="لازم يكون شغال عشان تتقرا الفريمات والحرارة" android:textColor="#8C97AB" android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="اللي يظهر على الشاشة" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+            <Switch android:id="@+id/switchFps" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="الفريمات (FPS)" android:layout_marginTop="6dp" />
+            <Switch android:id="@+id/switchCpu" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="حرارة المعالج (CPU)" />
+            <Switch android:id="@+id/switchGpu" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="حرارة كارت الشاشة (GPU)" />
+            <Switch android:id="@+id/switchBat" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="حرارة البطارية (BAT)" />
+            <Switch android:id="@+id/switchClose" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="إظهار زرار الإغلاق (X)" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="اتجاه العرض" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+            <Switch android:id="@+id/switchVertical" style="@style/GmSwitch" android:layout_width="match_parent"
+                android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"
+                android:layout_height="wrap_content" android:text="ترتيب رأسي (تحت بعض)" android:layout_marginTop="6dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="مقفول = أفقي (جنب بعض) / شغال = رأسي (تحت بعض)" android:textColor="#8C97AB" android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="حجم الخط" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvTextSize" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#F2F5FA" android:textSize="13sp" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/seekTextSize" style="@style/GmSeek" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layoutDirection="ltr"
+                android:max="36" android:progress="12" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="وضوح الخلفية" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvOpacity" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#F2F5FA" android:textSize="13sp" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/seekOpacity" style="@style/GmSeek" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layoutDirection="ltr"
+                android:max="100" android:progress="100" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="نزّلها لصفر لو عايز الكلام يظهر من غير خلفية" android:textColor="#8C97AB" android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="شكل الأوفرلاي" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvStyleName" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#F2F5FA" android:textSize="13sp" />
+            </LinearLayout>
+            <HorizontalScrollView android:id="@+id/styleScroll" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:layoutDirection="ltr" android:scrollbars="none">
+                <LinearLayout android:id="@+id/styleStrip" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/card_bg"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="لون الأرقام" android:textColor="#22D3EE" android:textSize="13sp" android:textStyle="bold" />
+            <RadioGroup android:id="@+id/radioGroupColor" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:orientation="horizontal">
+                <RadioButton android:id="@+id/radioWhite" android:layout_width="0dp" android:layout_height="44dp" android:layout_marginEnd="6dp" android:layout_weight="1"
+                    android:background="@drawable/chip_bg" android:button="@null" android:gravity="center"
+                    android:text="أبيض" android:textColor="#FFFFFF" android:textStyle="bold" />
+                <RadioButton android:id="@+id/radioGreen" android:layout_width="0dp" android:layout_height="44dp" android:layout_marginEnd="6dp" android:layout_weight="1"
+                    android:background="@drawable/chip_bg" android:button="@null" android:gravity="center"
+                    android:text="أخضر" android:textColor="#00FF00" android:textStyle="bold" />
+                <RadioButton android:id="@+id/radioYellow" android:layout_width="0dp" android:layout_height="44dp" android:layout_marginEnd="6dp" android:layout_weight="1"
+                    android:background="@drawable/chip_bg" android:button="@null" android:gravity="center"
+                    android:text="أصفر" android:textColor="#FFFF00" android:textStyle="bold" />
+                <RadioButton android:id="@+id/radioCyan" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"
+                    android:background="@drawable/chip_bg" android:button="@null" android:gravity="center"
+                    android:text="سماوي" android:textColor="#00E5FF" android:textStyle="bold" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:orientation="horizontal">
+            <Button android:id="@+id/btnStart" android:layout_width="0dp" android:layout_height="54dp"
+                android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/btn_start"
+                android:text="تفعيل" android:textColor="#06121A" android:textSize="16sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnStop" android:layout_width="0dp" android:layout_height="54dp"
+                android:layout_weight="1" android:background="@drawable/btn_stop"
+                android:text="إيقاف" android:textColor="#FF8FA3" android:textSize="16sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvDeveloper" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="22dp" android:layout_marginBottom="6dp" android:gravity="center"
+            android:text="Developed by Ahmed Mostafa" android:textColor="#8C97AB" android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

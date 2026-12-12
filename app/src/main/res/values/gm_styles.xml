@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="GmSwitch">
+        <item name="android:thumbTint">@color/gm_switch_thumb</item>
+        <item name="android:trackTint">@color/gm_switch_track</item>
+        <item name="android:textColor">#F2F5FA</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minHeight">44dp</item>
+    </style>
+    <style name="GmSeek">
+        <item name="android:progressTint">#22D3EE</item>
+        <item name="android:thumbTint">#22D3EE</item>
+        <item name="android:progressBackgroundTint">#3A445A</item>
+    </style>
+</resources>

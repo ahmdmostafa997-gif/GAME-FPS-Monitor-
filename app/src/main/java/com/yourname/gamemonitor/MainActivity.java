@@ -1,0 +1,337 @@
+package com.yourname.gamemonitor;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.LinearLayout;
+import android.widget.RadioGroup;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+
+    private static final String[] STYLE_AR = {"كلاسيك", "نيون", "زجاجي", "ماتريكس", "جيمر"};
+
+    private Switch switchRoot;
+    private Switch switchFps;
+    private Switch switchCpu;
+    private Switch switchGpu;
+    private Switch switchBat;
+    private Switch switchVertical;
+    private Switch switchClose;
+    private SeekBar seekTextSize;
+    private SeekBar seekOpacity;
+    private TextView tvOpacity;
+    private android.widget.HorizontalScrollView styleScroll;
+    private RadioGroup radioGroupColor;
+    private TextView tvTextSize;
+    private TextView tvStyleName;
+    private TextView tvShizuku;
+    private LinearLayout styleStrip;
+
+    // المعاينة
+    private LinearLayout previewRoot;
+    private TextView previewText;
+    private TextView previewClose;
+
+    private final LinearLayout[] chips = new LinearLayout[OverlayService.STYLE_COUNT];
+    private final TextView[] chipNames = new TextView[OverlayService.STYLE_COUNT];
+    private int selectedStyle = 1; // من 1 لـ 5
+    private float density;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        density = getResources().getDisplayMetrics().density;
+
+        boolean shizukuOk = false;
+        try {
+            if (rikka.shizuku.Shizuku.pingBinder()) {
+                if (rikka.shizuku.Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    rikka.shizuku.Shizuku.requestPermission(100);
+                } else {
+                    shizukuOk = true;
+                }
+            }
+        } catch (Exception e) {
+            // شيزوكو مش متثبت على الجهاز
+        }
+
+        // ربط العناصر بالـ XML
+        switchRoot = (Switch) findViewById(R.id.switchRoot);
+        switchFps = (Switch) findViewById(R.id.switchFps);
+        switchCpu = (Switch) findViewById(R.id.switchCpu);
+        switchGpu = (Switch) findViewById(R.id.switchGpu);
+        switchBat = (Switch) findViewById(R.id.switchBat);
+        switchVertical = (Switch) findViewById(R.id.switchVertical);
+        switchClose = (Switch) findViewById(R.id.switchClose);
+        seekTextSize = (SeekBar) findViewById(R.id.seekTextSize);
+        seekOpacity = (SeekBar) findViewById(R.id.seekOpacity);
+        tvOpacity = (TextView) findViewById(R.id.tvOpacity);
+        styleScroll = (android.widget.HorizontalScrollView) findViewById(R.id.styleScroll);
+        radioGroupColor = (RadioGroup) findViewById(R.id.radioGroupColor);
+        tvTextSize = (TextView) findViewById(R.id.tvTextSize);
+        tvStyleName = (TextView) findViewById(R.id.tvStyleName);
+        tvShizuku = (TextView) findViewById(R.id.tvShizuku);
+        styleStrip = (LinearLayout) findViewById(R.id.styleStrip);
+        Button btnStart = (Button) findViewById(R.id.btnStart);
+        Button btnStop = (Button) findViewById(R.id.btnStop);
+
+        // حالة Shizuku
+        if (shizukuOk) {
+            tvShizuku.setText("● Shizuku متصل");
+            tvShizuku.setTextColor(Color.parseColor("#00E676"));
+        } else {
+            tvShizuku.setText("● Shizuku غير متصل");
+            tvShizuku.setTextColor(Color.parseColor("#FFC400"));
+        }
+
+        // تحميل الإعدادات المحفوظة
+        SharedPreferences prefs = getSharedPreferences("GamePrefs", MODE_PRIVATE);
+        switchRoot.setChecked(prefs.getBoolean("useRoot", false));
+        switchFps.setChecked(prefs.getBoolean("showFps", true));
+        boolean oldTemp = prefs.getBoolean("showTemp", true); // مفتاح قديم
+        switchCpu.setChecked(prefs.getBoolean("showCpu", oldTemp));
+        switchGpu.setChecked(prefs.getBoolean("showGpu", oldTemp));
+        switchBat.setChecked(prefs.getBoolean("showBat", oldTemp));
+        switchVertical.setChecked(prefs.getBoolean("isVertical", false));
+        switchClose.setChecked(prefs.getBoolean("showClose", true));
+        seekTextSize.setProgress(Math.max(0, prefs.getInt("textSize", 16) - 4)); // الحجم من 4
+        seekOpacity.setProgress(prefs.getInt("bgOpacity", 100));
+        selectedStyle = prefs.getInt("overlayStyle", 1);
+        if (selectedStyle < 1 || selectedStyle > OverlayService.STYLE_COUNT) selectedStyle = 1;
+
+        String savedColor = prefs.getString("textColor", "#FFFFFF");
+        int rid = R.id.radioWhite;
+        if ("#00FF00".equals(savedColor)) rid = R.id.radioGreen;
+        else if ("#FFFF00".equals(savedColor)) rid = R.id.radioYellow;
+        else if ("#00E5FF".equals(savedColor)) rid = R.id.radioCyan;
+        radioGroupColor.check(rid);
+
+        buildPreview();
+        buildStyleChips();
+        updateUi();
+        styleScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                styleScroll.scrollTo(Math.max(0, chips[selectedStyle - 1].getLeft() - dp(8)), 0);
+            }
+        });
+
+        // تحديث مباشر عند تغيير أي حاجة
+        CompoundButton.OnCheckedChangeListener switchListener = new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                // لازم الفريمات أو الحرارة يفضل واحد منهم شغال
+                if (!switchFps.isChecked() && !switchCpu.isChecked()
+                        && !switchGpu.isChecked() && !switchBat.isChecked()) {
+                    Toast.makeText(MainActivity.this, "لازم تسيب واحد على الأقل شغال", Toast.LENGTH_SHORT).show();
+                    buttonView.setChecked(true);
+                    return;
+                }
+                applyLiveChanges();
+            }
+        };
+
+        switchRoot.setOnCheckedChangeListener(switchListener);
+        switchFps.setOnCheckedChangeListener(switchListener);
+        switchCpu.setOnCheckedChangeListener(switchListener);
+        switchGpu.setOnCheckedChangeListener(switchListener);
+        switchBat.setOnCheckedChangeListener(switchListener);
+        switchVertical.setOnCheckedChangeListener(switchListener);
+        switchClose.setOnCheckedChangeListener(switchListener);
+
+        radioGroupColor.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                applyLiveChanges();
+            }
+        });
+
+        SeekBar.OnSeekBarChangeListener seekListener = new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                applyLiveChanges();
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        };
+        seekTextSize.setOnSeekBarChangeListener(seekListener);
+        seekOpacity.setOnSeekBarChangeListener(seekListener);
+
+        btnStart.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (checkOverlayPermission()) {
+                    applyLiveChanges();
+                    startService(new Intent(MainActivity.this, OverlayService.class));
+                }
+            }
+        });
+
+        btnStop.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                stopService(new Intent(MainActivity.this, OverlayService.class));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ واجهة
+
+    private int dp(float v) {
+        return Math.round(v * density);
+    }
+
+    private String currentColorHex() {
+        int id = radioGroupColor.getCheckedRadioButtonId();
+        if (id == R.id.radioGreen) return "#00FF00";
+        if (id == R.id.radioYellow) return "#FFFF00";
+        if (id == R.id.radioCyan) return "#00E5FF";
+        return "#FFFFFF";
+    }
+
+    private void buildPreview() {
+        LinearLayout box = (LinearLayout) findViewById(R.id.previewBox);
+        if (Build.VERSION.SDK_INT >= 17) box.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        previewRoot = new LinearLayout(this);
+        previewRoot.setOrientation(LinearLayout.HORIZONTAL);
+        previewText = new TextView(this);
+        previewClose = new TextView(this);
+        previewClose.setText("X");
+        previewRoot.addView(previewText);
+        previewRoot.addView(previewClose);
+        box.addView(previewRoot, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // نسيب مكان للـ X في المعاينة
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        previewText.setMaxWidth(Math.max(dp(120), screenW - dp(170)));
+    }
+
+    private void buildStyleChips() {
+        for (int i = 0; i < OverlayService.STYLE_COUNT; i++) {
+            final int index = i;
+            OverlayService.Look k = OverlayService.Styles.get(i);
+
+            LinearLayout chip = new LinearLayout(this);
+            chip.setOrientation(LinearLayout.VERTICAL);
+            chip.setGravity(Gravity.CENTER_HORIZONTAL);
+            chip.setPadding(dp(8), dp(10), dp(8), dp(8));
+
+            LinearLayout pv = new LinearLayout(this);
+            pv.setGravity(Gravity.CENTER);
+            if (Build.VERSION.SDK_INT >= 17) pv.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            pv.setBackground(OverlayService.Styles.background(k, density));
+            pv.setPadding(dp(10), dp(8), dp(10), dp(8));
+            TextView tv = new TextView(this);
+            tv.setTextSize(12);
+            tv.setTextColor(Color.WHITE);
+            tv.setSingleLine(true);
+            if (k.glow != 0) tv.setShadowLayer(dp(3), 0, 0, k.glow);
+            tv.setText(OverlayService.Styles.compose(k, false, true, false, false, false, 60, 0f, 0f, 0f, Color.WHITE));
+            pv.addView(tv);
+            chip.addView(pv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView name = new TextView(this);
+            name.setText(STYLE_AR[i]);
+            name.setTextSize(12);
+            name.setPadding(0, dp(8), 0, 0);
+            chip.addView(name);
+
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectedStyle = index + 1;
+                    applyLiveChanges();
+                }
+            });
+
+            chips[i] = chip;
+            chipNames[i] = name;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(104),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, dp(8), 0);
+            styleStrip.addView(chip, lp);
+        }
+    }
+
+    /** يحدّث المعاينة واختيار الشكل وكلمة حجم الخط */
+    private void updateUi() {
+        int size = seekTextSize.getProgress() + 4;
+        tvTextSize.setText(size + " sp");
+        int opacity = seekOpacity.getProgress();
+        tvOpacity.setText(opacity + "%");
+        tvStyleName.setText(STYLE_AR[selectedStyle - 1]);
+
+        for (int i = 0; i < chips.length; i++) {
+            boolean sel = (i == selectedStyle - 1);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(Color.parseColor("#1A2232"));
+            g.setCornerRadius(dp(12));
+            g.setStroke(sel ? dp(2) : dp(1), Color.parseColor(sel ? "#22D3EE" : "#232C3D"));
+            chips[i].setBackground(g);
+            chipNames[i].setTextColor(Color.parseColor(sel ? "#22D3EE" : "#8C97AB"));
+        }
+
+        int ts = Math.min(size, 20);
+        int color = Color.parseColor(currentColorHex());
+        boolean vert = switchVertical.isChecked();
+        OverlayService.Look k = OverlayService.Styles.get(selectedStyle - 1);
+        previewText.setTextSize(ts);
+        OverlayService.Styles.apply(this, k, previewRoot, previewText, previewClose, ts, vert, color, opacity);
+        previewClose.setVisibility(switchClose.isChecked() ? View.VISIBLE : View.GONE);
+        previewText.setText(OverlayService.Styles.compose(k, vert, switchFps.isChecked(),
+                switchCpu.isChecked(), switchGpu.isChecked(), switchBat.isChecked(),
+                60, 42.5f, 39.0f, 35.0f, color));
+    }
+
+    // ------------------------------------------------------------ الأساسيات (زي ما كانت)
+
+    private void applyLiveChanges() {
+        SharedPreferences prefs = getSharedPreferences("GamePrefs", MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+
+        editor.putBoolean("useRoot", switchRoot.isChecked());
+        editor.putBoolean("showFps", switchFps.isChecked());
+        editor.putBoolean("showCpu", switchCpu.isChecked());
+        editor.putBoolean("showGpu", switchGpu.isChecked());
+        editor.putBoolean("showBat", switchBat.isChecked());
+        editor.putBoolean("isVertical", switchVertical.isChecked());
+        editor.putBoolean("showClose", switchClose.isChecked());
+        editor.putInt("textSize", seekTextSize.getProgress() + 4);
+        editor.putInt("bgOpacity", seekOpacity.getProgress());
+        editor.putInt("overlayStyle", selectedStyle); // من 1 لـ 5
+        editor.putString("textColor", currentColorHex());
+        editor.apply();
+
+        Intent intent = new Intent("UPDATE_OVERLAY_SETTINGS");
+        sendBroadcast(intent);
+
+        updateUi();
+    }
+
+    private boolean checkOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+            startActivityForResult(intent, 1);
+            Toast.makeText(this, "برجاء إعطاء صلاحية الظهور", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        return true;
+    }
+}

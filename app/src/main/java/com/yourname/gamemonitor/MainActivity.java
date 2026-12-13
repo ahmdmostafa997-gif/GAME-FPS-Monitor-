@@ -106,6 +106,55 @@ public class MainActivity extends Activity {
         refreshShizukuStatus();
     }
 
+    private static final String FEEDBACK_EMAIL = "ahmdmostafa997@gmail.com";
+
+    /** زرار "الإبلاغ عن مشكلة" في آخر شاشة الإعدادات */
+    private void setupFeedbackButton() {
+        try {
+            ViewGroup content = (ViewGroup) findViewById(android.R.id.content);
+            ViewGroup scroll = (ViewGroup) content.getChildAt(0);
+            ViewGroup inner = (ViewGroup) scroll.getChildAt(0);
+            Button btn = new Button(this);
+            btn.setText("الإبلاغ عن مشكلة / اقتراح");
+            btn.setAllCaps(false);
+            btn.setTextColor(Color.parseColor("#22D3EE"));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#141A26"));
+            bg.setStroke((int) (1 * density), Color.parseColor("#22D3EE"));
+            bg.setCornerRadius(16 * density);
+            btn.setBackground(bg);
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { sendFeedback(); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * density));
+            lp.topMargin = (int) (16 * density);
+            inner.addView(btn, lp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** يفتح تطبيق الإيميل برسالة جاهزة فيها معلومات الجهاز */
+    private void sendFeedback() {
+        String ver = "?";
+        try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Throwable ignored) { }
+        String body = "اكتب مشكلتك أو اقتراحك هنا:\n\n\n"
+                + "----- معلومات الجهاز (متمسحهاش) -----\n"
+                + "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
+                + "App: " + ver + "\n"
+                + "Root/Shizuku mode: " + getSharedPreferences("GamePrefs", 0).getBoolean("useRoot", false) + "\n";
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
+        i.putExtra(Intent.EXTRA_EMAIL, new String[]{FEEDBACK_EMAIL});
+        i.putExtra(Intent.EXTRA_SUBJECT, "Game Monitor - مشكلة / اقتراح");
+        i.putExtra(Intent.EXTRA_TEXT, body);
+        try {
+            startActivity(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, "مفيش تطبيق إيميل. ابعت على: " + FEEDBACK_EMAIL, Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** بيضيف بانر Unity في آخر الشاشة. لو حصل أي خطأ التطبيق يكمل عادي. */
     private void setupBanner() {
         try {
@@ -198,6 +247,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
+        setupFeedbackButton();
         setupBanner();
 
         // ربط العناصر بالـ XML

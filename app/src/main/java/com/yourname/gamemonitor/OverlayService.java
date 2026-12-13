@@ -49,6 +49,7 @@ public class OverlayService extends Service {
     private LinearLayout rootView;
     private TextView statsText;
     private TextView closeBtn;
+    private WindowManager.LayoutParams overlayParams;
     private WindowManager windowManager;
 
     private volatile float batteryTemp = 0f;
@@ -185,7 +186,9 @@ public class OverlayService extends Service {
      */
     private void applyTextLimits() {
         if (statsText == null || closeBtn == null || rootView == null) return;
-        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int screenW = realScreenWidth();
+        int offsetX = overlayParams != null ? Math.max(overlayParams.x, 0) : 0;
+        screenW = Math.max(screenW - offsetX, 1);
         closeBtn.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int closeW = closeBtn.getMeasuredWidth();
@@ -200,7 +203,27 @@ public class OverlayService extends Service {
         }
         float d = getResources().getDisplayMetrics().density;
         int reserved = closeW + margins + rootView.getPaddingLeft() + rootView.getPaddingRight() + (int) (8 * d);
-        statsText.setMaxWidth(Math.max(screenW - reserved, screenW / 4));
+        statsText.setMaxWidth(Math.max(screenW - reserved, (int) (60 * d)));
+    }
+
+    /** real screen width right now (changes on rotation), not the stale resources value */
+    private int realScreenWidth() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                return windowManager.getCurrentWindowMetrics().getBounds().width();
+            }
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            windowManager.getDefaultDisplay().getRealMetrics(dm);
+            return dm.widthPixels;
+        } catch (Throwable t) {
+            return getResources().getDisplayMetrics().widthPixels;
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        try { applyTextLimits(); } catch (Throwable ignored) {}
     }
 
     /** يبني النص حسب الخيارات ويعرضه (بيتنفذ على الـ main thread) */
@@ -630,6 +653,7 @@ public class OverlayService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 android.graphics.PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
+        overlayParams = params;
         params.x = 0;
         params.y = 100;
 
@@ -660,6 +684,7 @@ public class OverlayService extends Service {
                         if (moved) {
                             params.x = initialX + (int) dx;
                             params.y = initialY + (int) dy;
+                            applyTextLimits();
                             try {
                                 windowManager.updateViewLayout(rootView, params);
                             } catch (Throwable ignored) {}

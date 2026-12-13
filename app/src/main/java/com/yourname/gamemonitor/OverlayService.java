@@ -89,6 +89,8 @@ public class OverlayService extends Service {
     private float cachedGpu = 0f;
     private long lastPkgMs = 0;
     private long scanRetryAt = 0;
+    // لما وضع الروت يتبدّل، الـ worker نفسه بيصفّر حالة الفريمات (مش الـ main thread)
+    private volatile boolean resetRequested = false;
 
     // fallback: timestats
     private boolean timeStatsEnabled = false;
@@ -143,7 +145,9 @@ public class OverlayService extends Service {
     public void updateSettings() {
         if (statsText == null) return;
         SharedPreferences prefs = getSharedPreferences("GamePrefs", 0);
+        boolean wasRoot = useRoot;
         useRoot = prefs.getBoolean("useRoot", false);
+        if (wasRoot != useRoot) resetRequested = true;
         int textSize = prefs.getInt("textSize", 16);
         String textColorHex = prefs.getString("textColor", "#FFFFFF");
         valueColor = parseColorSafe(textColorHex, Color.WHITE);
@@ -152,11 +156,6 @@ public class OverlayService extends Service {
         statsText.setTextSize(textSize);
         applyLook();
         applyTextLimits();
-        // صفّر الكاش لو الوضع اتغير
-        cachedLayer = "";
-        tsPrev.clear();
-        tsPrevTime = 0;
-        lastTempMs = 0;
         renderStats();
     }
 
@@ -533,6 +532,11 @@ public class OverlayService extends Service {
     // ===================== التحديث =====================
 
     private void doUpdate() {
+        if (resetRequested) {
+            resetRequested = false;
+            cachedPackage = ""; cachedLayer = ""; tsPrev.clear(); tsPrevTime = 0;
+            lastPkgMs = 0; scanRetryAt = 0; lastTempMs = 0; timeStatsEnabled = false;
+        }
         int fpsVal = -1;
         float cpu = 0f, gpu = 0f;
         String src = "No Root";

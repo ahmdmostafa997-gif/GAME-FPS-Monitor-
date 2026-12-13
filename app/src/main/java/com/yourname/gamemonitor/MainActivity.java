@@ -13,6 +13,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import com.unity3d.ads.IUnityAdsInitializationListener;
+import com.unity3d.ads.UnityAds;
+import com.unity3d.services.banners.BannerErrorInfo;
+import com.unity3d.services.banners.BannerView;
+import com.unity3d.services.banners.UnityBannerSize;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
@@ -22,6 +28,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
+
+    // ===== إعلانات Unity (بانر في شاشة الإعدادات بس) =====
+    private static final String UNITY_GAME_ID = "800527002";
+    private static final String UNITY_BANNER_ID = "BP_Banner_Android";
+    // true = إعلانات تجريبية. خليها false قبل النشر على جوجل بلاي
+    private static final boolean UNITY_TEST_MODE = true;
+    private static boolean unityInitDone = false;
+    private FrameLayout bannerBox;
+    private BannerView bannerView;
 
     private static final String[] STYLE_AR = {"كلاسيك", "نيون", "زجاجي", "ماتريكس", "جيمر"};
 
@@ -91,8 +106,62 @@ public class MainActivity extends Activity {
         refreshShizukuStatus();
     }
 
+    /** بيضيف بانر Unity في آخر الشاشة. لو حصل أي خطأ التطبيق يكمل عادي. */
+    private void setupBanner() {
+        try {
+            ViewGroup content = (ViewGroup) findViewById(android.R.id.content);
+            ViewGroup scroll = (ViewGroup) content.getChildAt(0);
+            ViewGroup inner = (ViewGroup) scroll.getChildAt(0);
+            bannerBox = new FrameLayout(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = (int) (16 * density);
+            inner.addView(bannerBox, lp);
+
+            if (unityInitDone) { loadBanner(); return; }
+            UnityAds.initialize(getApplicationContext(), UNITY_GAME_ID, UNITY_TEST_MODE,
+                    new IUnityAdsInitializationListener() {
+                        @Override
+                        public void onInitializationComplete() {
+                            unityInitDone = true;
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() { loadBanner(); }
+                            });
+                        }
+                        @Override
+                        public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
+                            // نتجاهل: التطبيق يشتغل من غير إعلان
+                        }
+                    });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void loadBanner() {
+        try {
+            if (bannerBox == null || bannerView != null || isFinishing()) return;
+            bannerView = new BannerView(this, UNITY_BANNER_ID, new UnityBannerSize(320, 50));
+            bannerView.setListener(new BannerView.IListener() {
+                @Override public void onBannerLoaded(BannerView b) { }
+                public void onBannerShown(BannerView b) { }
+                @Override public void onBannerFailedToLoad(BannerView b, BannerErrorInfo info) { }
+                @Override public void onBannerClick(BannerView b) { }
+                @Override public void onBannerLeftApplication(BannerView b) { }
+            });
+            bannerBox.addView(bannerView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL));
+            bannerView.load();
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     protected void onDestroy() {
+        try {
+            if (bannerBox != null) bannerBox.removeAllViews();
+            bannerView = null;
+        } catch (Throwable ignored) { }
         uiHandler.removeCallbacks(shizukuRecheck);
         super.onDestroy();
     }
@@ -102,6 +171,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
+        setupBanner();
 
         // ربط العناصر بالـ XML
         switchRoot = (Switch) findViewById(R.id.switchRoot);

@@ -35,6 +35,16 @@ public class MainActivity extends Activity {
     // true = إعلانات تجريبية. خليها false قبل النشر على جوجل بلاي
     private static final boolean UNITY_TEST_MODE = true;
     private static boolean unityInitDone = false;
+    // true = اعرض سبب فشل الإعلان تحت الشاشة (للتشخيص بس)
+    private static final boolean SHOW_AD_ERRORS = false;
+    private boolean uiStarted = false;
+    private final Runnable bannerRetry = new Runnable() {
+        @Override public void run() {
+            if (!uiStarted || isFinishing()) return;
+            destroyBanner();
+            loadBanner();
+        }
+    };
     private FrameLayout bannerBox;
     private BannerView bannerView;
 
@@ -213,13 +223,16 @@ public class MainActivity extends Activity {
 
     private void loadBanner() {
         try {
-            if (bannerBox == null || bannerView != null || isFinishing()) return;
+            if (bannerBox == null || bannerView != null || isFinishing() || !uiStarted) return;
             bannerView = new BannerView(this, UNITY_BANNER_ID, new UnityBannerSize(320, 50));
             bannerView.setListener(new BannerView.IListener() {
                 @Override public void onBannerLoaded(BannerView b) { }
                 public void onBannerShown(BannerView b) { }
                 @Override public void onBannerFailedToLoad(BannerView b, BannerErrorInfo info) {
-                    showAdStatus("Banner failed: [" + info.errorCode + "] " + info.errorMessage);
+                    if (SHOW_AD_ERRORS) showAdStatus("Banner failed: [" + info.errorCode + "] " + info.errorMessage);
+                    // نحاول تاني بعد 90 ثانية (طول ما الشاشة قدامك بس)
+                    uiHandler.removeCallbacks(bannerRetry);
+                    if (uiStarted) uiHandler.postDelayed(bannerRetry, 90000);
                 }
                 @Override public void onBannerClick(BannerView b) { }
                 @Override public void onBannerLeftApplication(BannerView b) { }
@@ -232,12 +245,37 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onDestroy() {
+    /** يقفل البانر ويحرر موارده (عشان مايفضلش شغال والتطبيق في الخلفية وإنت بتلعب) */
+    private void destroyBanner() {
         try {
+            uiHandler.removeCallbacks(bannerRetry);
+            if (bannerView != null) {
+                try {
+                    BannerView.class.getMethod("destroy").invoke(bannerView);
+                } catch (Throwable ignored) { }
+            }
             if (bannerBox != null) bannerBox.removeAllViews();
             bannerView = null;
         } catch (Throwable ignored) { }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        uiStarted = true;
+        if (unityInitDone && bannerView == null) loadBanner();
+    }
+
+    @Override
+    protected void onStop() {
+        uiStarted = false;
+        destroyBanner();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyBanner();
         uiHandler.removeCallbacks(shizukuRecheck);
         super.onDestroy();
     }

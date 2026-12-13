@@ -86,6 +86,7 @@ public class OverlayService extends Service {
 
     // تخفيف الحمل: الأوامر التقيلة بتتنفذ على فترات مش كل ثانية
     private volatile long lastTempMs = 0;
+    private android.os.PowerManager powerManager;
     private float cachedCpu = 0f;
     private float cachedGpu = 0f;
     private long lastPkgMs = 0;
@@ -126,10 +127,17 @@ public class OverlayService extends Service {
         @Override
         public void run() {
             long start = SystemClock.uptimeMillis();
+            boolean screenOn = true;
             try {
-                doUpdate();
+                if (powerManager == null) powerManager = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (powerManager != null) screenOn = powerManager.isInteractive();
             } catch (Throwable ignored) {}
-            long delay = Math.max(200, 1000 - (SystemClock.uptimeMillis() - start));
+            if (screenOn) {
+                try {
+                    doUpdate();
+                } catch (Throwable ignored) {}
+            }
+            long delay = screenOn ? Math.max(200, 1000 - (SystemClock.uptimeMillis() - start)) : 3000;
             Handler h = workerHandler;
             if (h != null) h.postDelayed(this, delay);
         }
@@ -349,7 +357,7 @@ public class OverlayService extends Service {
     // ===================== الفريمات =====================
 
     private String getForegroundPackage() {
-        String out = exec("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'");
+        String out = exec("dumpsys window | grep -m 4 -E 'mCurrentFocus|mFocusedApp'");
         if (out == null) return "";
         for (String line : out.split("\n")) {
             int i = line.indexOf(" u0 ");
@@ -499,7 +507,7 @@ public class OverlayService extends Service {
 
         // اللعبة اللي شغالة بنفحصها كل 5 ثواني (2 ثانية لو مفيش لعبة) بدل كل ثانية
         long now = SystemClock.uptimeMillis();
-        long gap = cachedPackage.isEmpty() ? 2000 : 5000;
+        long gap = cachedPackage.isEmpty() ? 3000 : 5000;
         if (now - lastPkgMs >= gap) {
             lastPkgMs = now;
             String p = getForegroundPackage();
@@ -580,7 +588,7 @@ public class OverlayService extends Service {
 
         if (useRoot) {
             long nowMs = SystemClock.uptimeMillis();
-            if (lastTempMs == 0 || nowMs - lastTempMs >= 4000) {
+            if (lastTempMs == 0 || nowMs - lastTempMs >= 5000) {
                 float[] t = readCpuGpuTemp();
                 cachedCpu = t[0];
                 cachedGpu = t[1];

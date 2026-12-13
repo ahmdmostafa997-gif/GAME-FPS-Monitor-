@@ -83,6 +83,13 @@ public class OverlayService extends Service {
     private volatile String cachedLayer = "";
     private String fpsSource = "";
 
+    // تخفيف الحمل: الأوامر التقيلة بتتنفذ على فترات مش كل ثانية
+    private volatile long lastTempMs = 0;
+    private float cachedCpu = 0f;
+    private float cachedGpu = 0f;
+    private long lastPkgMs = 0;
+    private long scanRetryAt = 0;
+
     // fallback: timestats
     private boolean timeStatsEnabled = false;
     private final Map<String, Long> tsPrev = new HashMap<>();
@@ -149,6 +156,7 @@ public class OverlayService extends Service {
         cachedLayer = "";
         tsPrev.clear();
         tsPrevTime = 0;
+        lastTempMs = 0;
         renderStats();
     }
 
@@ -375,7 +383,7 @@ public class OverlayService extends Service {
             else cands.add(layer);
         }
         for (String layer : cands) {
-            if (++matched > 12) break;
+            if (++matched > 6) break;
             int f = fpsFromLayer(layer);
             if (f > best) {
                 best = f;
@@ -453,17 +461,25 @@ public class OverlayService extends Service {
     private int readFps() {
         fpsStatus = "";
 
-        String pkg = getForegroundPackage();
+        // اللعبة اللي شغالة بنفحصها كل 5 ثواني (2 ثانية لو مفيش لعبة) بدل كل ثانية
+        long now = SystemClock.uptimeMillis();
+        long gap = cachedPackage.isEmpty() ? 2000 : 5000;
+        if (now - lastPkgMs >= gap) {
+            lastPkgMs = now;
+            String p = getForegroundPackage();
+            if (!p.equals(cachedPackage)) {
+                cachedPackage = p;
+                cachedLayer = "";
+                tsPrev.clear();
+                tsPrevTime = 0;
+                scanRetryAt = 0;
+            }
+        }
+        String pkg = cachedPackage;
         if (pkg.isEmpty()) {
             fpsSource = "";
             fpsStatus = "no-pkg";
             return -1;
-        }
-        if (!pkg.equals(cachedPackage)) {
-            cachedPackage = pkg;
-            cachedLayer = "";
-            tsPrev.clear();
-            tsPrevTime = 0;
         }
 
         int fps = -1;
@@ -473,14 +489,22 @@ public class OverlayService extends Service {
         }
         if (fps <= 0) {
             cachedLayer = "";
+            // لو البحث فشل قريب، منعيدوش على طول (ده كان بيحمّل الجهاز)
+            if (now < scanRetryAt) {
+                fpsSource = "";
+                fpsStatus = "no-frames";
+                return -1;
+            }
             fps = scanLayers(pkg);
         }
         if (fps > 0) {
             fpsSource = shortName(pkg);
             tsPrev.clear();
             tsPrevTime = 0;
+            scanRetryAt = 0;
             return fps;
         }
+        scanRetryAt = now + 4000;
 
         int tsFps = fpsFromTimeStats(pkg);
         if (tsFps >= 0) {
@@ -514,9 +538,15 @@ public class OverlayService extends Service {
         String src = "No Root";
 
         if (useRoot) {
-            float[] t = readCpuGpuTemp();
-            cpu = t[0];
-            gpu = t[1];
+            long nowMs = SystemClock.uptimeMillis();
+            if (lastTempMs == 0 || nowMs - lastTempMs >= 4000) {
+                float[] t = readCpuGpuTemp();
+                cachedCpu = t[0];
+                cachedGpu = t[1];
+                lastTempMs = nowMs;
+            }
+            cpu = cachedCpu;
+            gpu = cachedGpu;
 
             int fps = readFps();
             if (fps >= 0 && windowManager != null) {
@@ -656,7 +686,7 @@ public class OverlayService extends Service {
             registerReceiver(settingsReceiver, settingsFilter);
         }
 
-        workerThread = new HandlerThread("MonitorWorker");
+        workerThread = new HandlerThread("MonitorWorker", android.os.Process.THREAD_PRIORITY_BACKGROUND);
         workerThread.start();
         workerHandler = new Handler(workerThread.getLooper());
         workerHandler.post(updateRunnable);

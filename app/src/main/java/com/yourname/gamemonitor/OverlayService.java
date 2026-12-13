@@ -631,7 +631,7 @@ public class OverlayService extends Service {
         textSizeSp = textSize;
         loadOverlayPrefs(prefs);
 
-        rootView = new LinearLayout(this);
+        rootView = new OverlayRow(this);
         rootView.setOrientation(LinearLayout.HORIZONTAL);
         rootView.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -796,6 +796,57 @@ public class OverlayService extends Service {
         Look(int id, String name) {
             this.id = id;
             this.name = name;
+        }
+    }
+
+    /**
+     * Row = [stats text][X]. The X is measured FIRST and the text gets only the width that is
+     * left from what the system really offers, so the X can never be squeezed out.
+     */
+    static final class OverlayRow extends LinearLayout {
+        OverlayRow(Context c) {
+            super(c);
+            setBaselineAligned(false);
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            if (getChildCount() != 2 || getOrientation() != HORIZONTAL) {
+                super.onMeasure(wSpec, hSpec);
+                return;
+            }
+            View stats = getChildAt(0);
+            View close = getChildAt(1);
+            LayoutParams sl = (LayoutParams) stats.getLayoutParams();
+            LayoutParams cl = (LayoutParams) close.getLayoutParams();
+            int wMode = MeasureSpec.getMode(wSpec);
+            int wSize = MeasureSpec.getSize(wSpec);
+            int padH = getPaddingLeft() + getPaddingRight();
+            int padV = getPaddingTop() + getPaddingBottom();
+
+            int closeW = 0, closeH = 0, cm = 0;
+            if (close.getVisibility() != GONE) {
+                close.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                closeW = close.getMeasuredWidth();
+                closeH = close.getMeasuredHeight() + cl.topMargin + cl.bottomMargin;
+                cm = cl.leftMargin + cl.rightMargin;
+            }
+            int sm = sl.leftMargin + sl.rightMargin;
+
+            int statsWSpec;
+            if (wMode == MeasureSpec.UNSPECIFIED) {
+                statsWSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            } else {
+                int left = Math.max(wSize - padH - closeW - cm - sm, 1);
+                statsWSpec = MeasureSpec.makeMeasureSpec(left, MeasureSpec.AT_MOST);
+            }
+            stats.measure(statsWSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+
+            int contentW = stats.getMeasuredWidth() + sm + closeW + cm;
+            int contentH = Math.max(stats.getMeasuredHeight() + sl.topMargin + sl.bottomMargin, closeH);
+            setMeasuredDimension(resolveSize(contentW + padH, wSpec),
+                    resolveSize(contentH + padV, hSpec));
         }
     }
 

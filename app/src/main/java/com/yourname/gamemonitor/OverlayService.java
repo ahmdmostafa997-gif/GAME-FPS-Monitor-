@@ -188,7 +188,7 @@ public class OverlayService extends Service {
         if (statsText == null || closeBtn == null || rootView == null) return;
         int screenW = realScreenWidth();
         int offsetX = overlayParams != null ? Math.max(overlayParams.x, 0) : 0;
-        screenW = Math.max(screenW - offsetX, 1);
+        screenW = Math.max(screenW - offsetX - safeInsetsX(), 1);
         closeBtn.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int closeW = closeBtn.getMeasuredWidth();
@@ -204,6 +204,20 @@ public class OverlayService extends Service {
         float d = getResources().getDisplayMetrics().density;
         int reserved = closeW + margins + rootView.getPaddingLeft() + rootView.getPaddingRight() + (int) (8 * d);
         statsText.setMaxWidth(Math.max(screenW - reserved, (int) (60 * d)));
+    }
+
+    /** space the system keeps on the left/right (notch, gesture bar) in landscape */
+    private int safeInsetsX() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsets wi = windowManager.getCurrentWindowMetrics().getWindowInsets();
+                android.graphics.Insets in = wi.getInsetsIgnoringVisibility(
+                        android.view.WindowInsets.Type.systemBars()
+                                | android.view.WindowInsets.Type.displayCutout());
+                return in.left + in.right;
+            }
+        } catch (Throwable ignored) { }
+        return 0;
     }
 
     /** real screen width right now (changes on rotation), not the stale resources value */
@@ -650,8 +664,14 @@ public class OverlayService extends Service {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 layoutFlag,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 android.graphics.PixelFormat.TRANSLUCENT);
+        if (Build.VERSION.SDK_INT >= 28) {
+            params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
         params.gravity = Gravity.TOP | Gravity.START;
         overlayParams = params;
         params.x = 0;

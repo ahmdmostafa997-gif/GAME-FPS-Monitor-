@@ -109,14 +109,21 @@ public class MainActivity extends Activity {
     /** بيضيف بانر Unity في آخر الشاشة. لو حصل أي خطأ التطبيق يكمل عادي. */
     private void setupBanner() {
         try {
+            // بانر ثابت تحت الشاشة بره الـ ScrollView، مش بيغطي أي إعدادات
             ViewGroup content = (ViewGroup) findViewById(android.R.id.content);
-            ViewGroup scroll = (ViewGroup) content.getChildAt(0);
-            ViewGroup inner = (ViewGroup) scroll.getChildAt(0);
+            View scroll = content.getChildAt(0);
+            content.removeView(scroll);
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setBackgroundColor(Color.parseColor("#0B0F17"));
+            column.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             bannerBox = new FrameLayout(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = (int) (16 * density);
-            inner.addView(bannerBox, lp);
+            bannerBox.setMinimumHeight((int) (50 * density));
+            column.addView(bannerBox, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            content.addView(column, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             if (unityInitDone) { loadBanner(); return; }
             UnityAds.initialize(getApplicationContext(), UNITY_GAME_ID, UNITY_TEST_MODE,
@@ -129,12 +136,30 @@ public class MainActivity extends Activity {
                             });
                         }
                         @Override
-                        public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
-                            // نتجاهل: التطبيق يشتغل من غير إعلان
+                        public void onInitializationFailed(final UnityAds.UnityAdsInitializationError error, final String message) {
+                            showAdStatus("Ads init failed: " + error + " - " + message);
                         }
                     });
         } catch (Throwable ignored) {
         }
+    }
+
+    /** temporary: shows why the ad did not appear (diagnostics) */
+    private void showAdStatus(final String msg) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (bannerBox == null) return;
+                    TextView t = new TextView(MainActivity.this);
+                    t.setText(msg);
+                    t.setTextColor(Color.parseColor("#FBBF24"));
+                    t.setTextSize(11);
+                    t.setPadding((int) (12 * density), (int) (6 * density), (int) (12 * density), (int) (6 * density));
+                    bannerBox.removeAllViews();
+                    bannerBox.addView(t);
+                } catch (Throwable ignored) { }
+            }
+        });
     }
 
     private void loadBanner() {
@@ -144,7 +169,9 @@ public class MainActivity extends Activity {
             bannerView.setListener(new BannerView.IListener() {
                 @Override public void onBannerLoaded(BannerView b) { }
                 public void onBannerShown(BannerView b) { }
-                @Override public void onBannerFailedToLoad(BannerView b, BannerErrorInfo info) { }
+                @Override public void onBannerFailedToLoad(BannerView b, BannerErrorInfo info) {
+                    showAdStatus("Banner failed: [" + info.errorCode + "] " + info.errorMessage);
+                }
                 @Override public void onBannerClick(BannerView b) { }
                 @Override public void onBannerLeftApplication(BannerView b) { }
             });

@@ -32,8 +32,8 @@ public class MainActivity extends Activity {
     // ===== إعلانات Unity (بانر في شاشة الإعدادات بس) =====
     private static final String UNITY_GAME_ID = "800527002";
     private static final String UNITY_BANNER_ID = "BP_Banner_Android";
-    // true = إعلانات تجريبية. خليها false قبل النشر على جوجل بلاي
-    private static final boolean UNITY_TEST_MODE = true;
+    // false = إعلانات حقيقية (بتجيب فلوس). true = تجريبية بس
+    private static final boolean UNITY_TEST_MODE = false;
     private static boolean unityInitDone = false;
     // true = اعرض سبب فشل الإعلان تحت الشاشة (للتشخيص بس)
     private static final boolean SHOW_AD_ERRORS = false;

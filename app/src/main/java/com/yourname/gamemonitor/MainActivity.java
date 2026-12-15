@@ -14,6 +14,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.initialization.InitializationStatus;
+import com.google.android.gms.ads.initialization.OnInitializationCompleteListener;
 import com.unity3d.ads.IUnityAdsInitializationListener;
 import com.unity3d.ads.UnityAds;
 import com.unity3d.services.banners.BannerErrorInfo;
@@ -35,6 +43,11 @@ public class MainActivity extends Activity {
     // false = إعلانات حقيقية (بتجيب فلوس). true = تجريبية بس
     private static final boolean UNITY_TEST_MODE = false;
     private static boolean unityInitDone = false;
+    // AdMob (الأول). لو فشل بنجرب Unity
+    private static final String ADMOB_BANNER_ID = "ca-app-pub-7550161623695705/1056051356";
+    private static boolean admobInitDone = false;
+    private AdView adView;
+    private String adLog = "";
     // true = اعرض سبب فشل الإعلان تحت الشاشة (للتشخيص بس)
     private static final boolean SHOW_AD_ERRORS = true;
     private boolean uiStarted = false;
@@ -184,21 +197,68 @@ public class MainActivity extends Activity {
             content.addView(column, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            if (unityInitDone) { loadBanner(); return; }
+            loadBanner();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** احتياطي: لو AdMob مجابش إعلان نجرب Unity */
+    private void startUnityBanner() {
+        try {
+            if (unityInitDone) { loadUnityBanner(); return; }
             UnityAds.initialize(getApplicationContext(), UNITY_GAME_ID, UNITY_TEST_MODE,
                     new IUnityAdsInitializationListener() {
                         @Override
                         public void onInitializationComplete() {
                             unityInitDone = true;
                             runOnUiThread(new Runnable() {
-                                @Override public void run() { loadBanner(); }
+                                @Override public void run() { loadUnityBanner(); }
                             });
                         }
                         @Override
                         public void onInitializationFailed(final UnityAds.UnityAdsInitializationError error, final String message) {
-                            showAdStatus("Ads init failed: " + error + " - " + message);
+                            showAdStatus("Unity init failed: " + error + " - " + message);
+                            uiHandler.removeCallbacks(bannerRetry);
+                            if (uiStarted) uiHandler.postDelayed(bannerRetry, 90000);
                         }
                     });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** بانر AdMob (الأساسي) */
+    private void loadBanner() {
+        try {
+            if (bannerBox == null || adView != null || bannerView != null || isFinishing() || !uiStarted) return;
+            if (!admobInitDone) {
+                MobileAds.initialize(getApplicationContext(), new OnInitializationCompleteListener() {
+                    @Override public void onInitializationComplete(InitializationStatus status) {
+                        admobInitDone = true;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { loadBanner(); }
+                        });
+                    }
+                });
+                return;
+            }
+            adView = new AdView(this);
+            adView.setAdSize(AdSize.BANNER);
+            adView.setAdUnitId(ADMOB_BANNER_ID);
+            adView.setAdListener(new AdListener() {
+                @Override public void onAdFailedToLoad(LoadAdError error) {
+                    if (SHOW_AD_ERRORS) showAdStatus("AdMob failed: [" + error.getCode() + "] " + error.getMessage());
+                    try {
+                        if (adView != null) { adView.destroy(); }
+                        if (bannerBox != null && !SHOW_AD_ERRORS) bannerBox.removeAllViews();
+                    } catch (Throwable ignored) { }
+                    adView = null;
+                    startUnityBanner();
+                }
+            });
+            bannerBox.addView(adView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL));
+            adView.loadAd(new AdRequest.Builder().build());
         } catch (Throwable ignored) {
         }
     }
@@ -209,8 +269,9 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 try {
                     if (bannerBox == null) return;
+                    adLog = adLog.length() == 0 ? msg : adLog + "\n" + msg;
                     TextView t = new TextView(MainActivity.this);
-                    t.setText(msg);
+                    t.setText(adLog);
                     t.setTextColor(Color.parseColor("#FBBF24"));
                     t.setTextSize(11);
                     t.setPadding((int) (12 * density), (int) (6 * density), (int) (12 * density), (int) (6 * density));
@@ -221,7 +282,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void loadBanner() {
+    private void loadUnityBanner() {
         try {
             if (bannerBox == null || bannerView != null || isFinishing() || !uiStarted) return;
             bannerView = new BannerView(this, UNITY_BANNER_ID, new UnityBannerSize(320, 50));
@@ -249,6 +310,10 @@ public class MainActivity extends Activity {
     private void destroyBanner() {
         try {
             uiHandler.removeCallbacks(bannerRetry);
+            if (adView != null) {
+                try { adView.destroy(); } catch (Throwable ignored) { }
+                adView = null;
+            }
             if (bannerView != null) {
                 try {
                     BannerView.class.getMethod("destroy").invoke(bannerView);
@@ -263,7 +328,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         uiStarted = true;
-        if (unityInitDone && bannerView == null) loadBanner();
+        if (bannerBox != null && adView == null && bannerView == null) loadBanner();
     }
 
     @Override

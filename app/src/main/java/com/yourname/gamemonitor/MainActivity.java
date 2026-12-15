@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private static final boolean UNITY_TEST_MODE = false;
     private static boolean unityInitDone = false;
     // true = اعرض سبب فشل الإعلان تحت الشاشة (للتشخيص بس)
-    private static final boolean SHOW_AD_ERRORS = false;
+    private static final boolean SHOW_AD_ERRORS = true;
     private boolean uiStarted = false;
     private final Runnable bannerRetry = new Runnable() {
         @Override public void run() {
